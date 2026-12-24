@@ -71,7 +71,7 @@ d.text(996, EDGE - 6, "attached", anchor="middle", halo=True, size=10.5)
 d.arrow([(85, EDGE), r53.left])
 d.num(250, EDGE, 1)
 d.text(250, EDGE - 16, "DNS", anchor="middle", color=INK, weight=600)
-d.arrow([(60, EDGE - 25), (60, 60), (840, 60), cf.top], label="HTTPS", lx=420, ly=54, lcolor=INK, lweight=600)
+d.arrow([(60, EDGE - 25), (60, 60), (840, 60), cf.top], label="HTTPS", lx=180, ly=54, lcolor=INK, lweight=600)
 d.num(380, 60, 2)
 
 # ───────────── Region, VPC, AZs ─────────────
@@ -84,15 +84,15 @@ for i, z in enumerate("abc"):
     sx = zx + 7
     lane = sx + 160
     lanes.append(lane)
-    d.group(zx, ZY, ZW, ZH, "az", f"Availability Zone us-east-1{z}", size=12)
+    d.group(zx, ZY, ZW, ZH, "az", f"AZ us-east-1{z}", size=12)
     # public subnet: NAT gateway (left) + ALB node (on the lane, label to its left)
-    d.group(sx, PUB, SW, 92, "public-subnet", f"Public subnet 10.0.{i}.0/24", isize=20, size=11.5)
+    d.group(sx, PUB, SW, 92, "public-subnet", "Public subnet", isize=20, size=11.5)
     d.row("aws-nat-gateway", sx + 28, PUB + 58, "NAT GW", "egress", size=30)
     d.icon("aws-alb", lane, PUB + 58, 32)
     d.text(lane - 22, PUB + 56, "ALB", size=13, weight=600, color=INK, anchor="end")
     d.text(lane - 22, PUB + 72, "node", anchor="end")
     # private app subnet: ECS service on the lane, task chips on the left
-    d.group(sx, APP, SW, 200, "private-subnet", f"Private app 10.0.1{i}.0/24", isize=20, size=11.5)
+    d.group(sx, APP, SW, 200, "private-subnet", "App subnet", isize=20, size=11.5)
     d.icon("aws-fargate", lane, APP + 50, 32)
     d.text(lane - 22, APP + 48, "ECS · Fargate", size=13, weight=600, color=INK, anchor="end")
     d.text(lane - 22, APP + 64, "service tasks", anchor="end")
@@ -101,7 +101,7 @@ for i, z in enumerate("abc"):
     for k, (label, on) in enumerate(chips):
         d.chip(sx + 8, APP + 82 + k * 26, label, icon="aws-ecs", on=on, w=128)
     # private data subnet: Aurora instance + ElastiCache node
-    d.group(sx, DATA, SW, 200, "private-subnet", f"Private data 10.0.2{i}.0/24", isize=20, size=11.5)
+    d.group(sx, DATA, SW, 200, "private-subnet", "Data subnet", isize=20, size=11.5)
     if i == 0:
         d.instance(sx + 8, DATA + 28, "aws-aurora-postgresql", "Aurora PG", "WRITER", ["PITR 35 days", "encrypted (KMS)"])
     else:
@@ -113,7 +113,7 @@ for i, z in enumerate("abc"):
     # lane arrows: ALB -> tasks -> cache, tasks -> database
     d.arrow([(lane, PUB + 79), (lane, APP + 29)])
     d.arrow([(lane, APP + 71), (lane, DATA + 39)])
-    d.arrow([(sx + 60, APP + 82 + 3 * 26 - 1), (sx + 60, DATA + 23)])
+    d.arrow([(sx + 106, APP + 82 + 3 * 26 - 1), (sx + 106, DATA + 23)])
 
 d.text(VX + 16, VY + VH + 30, "Aurora keeps six copies of the cluster volume across the three AZs · ElastiCache Multi-AZ "
                               "with automatic failover", size=11.5, color=MUTED)
@@ -125,8 +125,8 @@ for lane in lanes:
     d.arrow([(lane, BUS), (lane, PUB + 37)])
 d.num(840, 158, 3)
 d.text(856, 162, "origin requests", color=INK, weight=600, halo=True)
-d.num(lanes[0] + 14, APP + 4, 4)
-d.num(ZX[0] + 7 + 60 + 14, DATA - 12, 5)
+d.num(lanes[0], (PUB + 92 + APP) / 2, 4)
+d.num(ZX[0] + 7 + 106, DATA - 5, 5)
 
 # Internet gateway attached to the VPC; egress to external services
 d.line(VX + VW, PUB + 58, 1352, PUB + 58, color=ARROW, sw=1.4)
@@ -168,9 +168,9 @@ ext = [("brand-stripe", "Stripe", "payments API"), ("brand-auth0", "Auth0", "cus
 for k, (ic, label, sub) in enumerate(ext):
     cy = 92 + k * 50
     d.row(ic, 1540, cy, label, sub, size=28)
-    d.arrow([(1500, cy), (1521, cy)])
-d.line(1500, 92, 1500, PUB + 58, color=ARROW, sw=1.6)
-d.arrow([(1392, PUB + 58), (1500, PUB + 58)], end=False, label="egress", lx=1458, ly=PUB + 52)
+    d.arrow([(1465, cy), (1521, cy)])
+d.line(1465, 92, 1465, PUB + 58, color=ARROW, sw=1.6)
+d.arrow([(1392, PUB + 58), (1465, PUB + 58)], end=False)
 
 LY = 260
 d.group(EX, LY, 330, 660, "external", "Legend")

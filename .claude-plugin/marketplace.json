@@ -1,0 +1,16 @@
+{
+  "name": "cloud-architecture-diagrams",
+  "owner": { "name": "daniel7byte" },
+  "metadata": {
+    "description": "Cloud architecture diagrams as code (AWS, Google Cloud, Azure, multicloud) with official icons: SVG, HTML, PNG and draw.io."
+  },
+  "plugins": [
+    {
+      "name": "cloud-architecture-diagrams",
+      "description": "Draws cloud architecture diagrams in the AWS Architecture Icons style with official AWS, Google Cloud and Azure icons, and exports SVG, zoomable HTML, PNG and editable draw.io.",
+      "source": "./",
+      "strict": false,
+      "skills": ["./skills/cloud-architecture-diagrams"]
+    }
+  ]
+}

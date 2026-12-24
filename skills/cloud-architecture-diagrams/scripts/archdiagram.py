@@ -210,7 +210,7 @@ class Diagram:
         self.add(f'<text x="{x:g}" y="{y:g}" font-size="{size:g}" fill="{color}"{a}>{E(s)}</text>')
         w = tw(s, size, weight >= 600, mono) + ls * len(str(s))
         x0 = x - {"start": 0, "middle": w / 2, "end": w}[anchor]
-        self._track("label" if (halo or on_line) else "text", x0, y - 0.76 * size, w, 0.98 * size, str(s))
+        self._track("label" if (halo or on_line) else "text", x0, y - 0.76 * size, w, 1.04 * size, str(s))
 
     def lines(self, x, y, rows, dy=15.5, **kw):
         """Several lines; a row may be (text, {overrides})."""
@@ -592,7 +592,7 @@ class Diagram:
                 for kind, x, y, w, h, t in items:
                     if kind == "label" or (kind == "icon" and w <= 16):
                         continue
-                    m = 3 if kind == "icon" else 1   # icons: arrows stop 5 px short, so only real crossings count
+                    m = 3 if kind == "icon" else 0   # icons: arrows stop 5 px short, so only real crossings count
                     if _seg_hits(a, b, x + m, y + m, x + w - m, y + h - m) and (kind, t, a, b) not in seen:
                         seen.add((kind, t, a, b))
                         issues.append(f"line ({a[0]:g},{a[1]:g})->({b[0]:g},{b[1]:g}) crosses {kind} '{t}'")
