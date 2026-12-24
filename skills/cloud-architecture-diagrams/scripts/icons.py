@@ -5,6 +5,7 @@
     icons.py add <provider> <id-or-query> [--as NAME] [--dir DIR] [--color HEX]
     icons.py preset <aws-groups|aws-core|gcp-core|azure-core|cloud-logos|devops-brands> [--dir DIR]
     icons.py list [--dir DIR]
+    icons.py prune page.svg [more.svg ...] --dir DIR [--yes]   # drop icons no diagram uses
     icons.py refresh                      # re-download the cached icon packages
 
 Providers (official sources only):
@@ -59,6 +60,9 @@ ALIASES = {
     "apigw": "api gateway", "ddb": "dynamodb", "sfn": "step functions", "ssm": "systems manager", "cfn": "cloudformation",
     "gke": "google kubernetes engine", "gcs": "cloud storage", "gce": "compute engine", "aks": "kubernetes services",
     "vm": "virtual machine", "tgw": "transit gateway", "r53": "route 53", "route53": "route 53",
+    "oidc": "temporary security credential", "sts": "sts", "cognito": "cognito", "lambda": "lambda",
+    "dlq": "queue", "cron": "eventbridge scheduler", "scheduler": "eventbridge scheduler",
+    "bucket": "bucket", "table": "table", "alarm": "alarm", "role": "role",
 }
 
 # name -> (provider, exact id). AWS ids are file stems inside the package (size suffix added automatically).
@@ -221,17 +225,27 @@ def words(s):
     return re.sub(r"[_\-]+", " ", s).strip()
 
 
+STOP = {"and", "for", "of", "the", "a", "an", "aws", "amazon", "azure", "google", "cloud"}
+
+
 def tokens(q):
+    """Query words, with abbreviations expanded word by word ("sqs queue" -> simple queue service queue)."""
     q = q.lower().strip()
     q = ALIASES.get(q, q)
-    return [t for t in re.split(r"[\s_\-/]+", q) if t]
+    out = []
+    for t in re.split(r"[\s_\-/]+", q):
+        out += ALIASES.get(t, t).split() if t in ALIASES else [t]
+    toks = [t for t in out if t and t not in STOP]
+    return toks or [t for t in out if t]
 
 
 def score(name, toks):
+    """All words found: full score. At least half found: a lower score, so a near miss still shows up."""
     n = words(name).lower()
-    if not toks or not all(t in n for t in toks):
+    hit = [t for t in toks if t in n]
+    if not toks or not hit or (len(hit) < len(toks) and 2 * len(hit) < len(toks)):
         return 0
-    s = 10 + 5 * sum(1 for t in toks if re.search(rf"\b{re.escape(t)}\b", n))
+    s = (10 if len(hit) == len(toks) else 2) + 5 * sum(1 for t in hit if re.search(rf"\b{re.escape(t)}\b", n))
     return s - len(n) / 40
 
 
@@ -437,7 +451,7 @@ def cmd_search(a):
                 rows = [i for i, _ in cands[: a.limit]]
             elif prov == "brand":
                 si = simple_icons()
-                toks = tokens(q)
+                toks = [t for t in re.split(r"[\s_\-/]+", q.lower()) if t]
                 rows = [f"{s}  ({d['title']}, #{d['hex']})" for s, d in si["by_slug"].items()
                         if all(t in (s + " " + d["title"].lower()) for t in toks)][: a.limit]
             else:
@@ -460,6 +474,32 @@ def cmd_list(a):
             print(f"{d} ({len(files)})")
             for i in range(0, len(files), 4):
                 print("   " + "  ".join(f"{f:<32}" for f in files[i:i + 4]).rstrip())
+
+
+def cmd_prune(a):
+    """Delete icons of --dir that none of the given rendered SVGs embed, and their SOURCES.md rows."""
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    from archdiagram import icon_data_uri
+    d = pathlib.Path(a.dir)
+    pages = [pathlib.Path(x).read_text(encoding="utf-8") for x in a.svgs]
+    gone = []
+    for f in sorted(list(d.glob("*.svg")) + list(d.glob("*.png"))):
+        uri = icon_data_uri(f)
+        if not any(uri in page for page in pages):
+            gone.append(f)
+    kept = len(list(d.glob("*.svg")) + list(d.glob("*.png"))) - len(gone)
+    print(f"{len(gone)} unused, {kept} used" + ("" if a.yes else "  (dry run: add --yes to delete)"))
+    for f in gone:
+        print("   ", f.name)
+    if a.yes and gone:
+        for f in gone:
+            f.unlink()
+        src = d / "SOURCES.md"
+        if src.exists():
+            names = {f.name for f in gone}
+            lines = [l for l in src.read_text().splitlines()
+                     if not (l.startswith("| ") and l.split(" | ")[0][2:] in names)]
+            src.write_text("\n".join(lines) + "\n")
 
 
 def cmd_refresh(a):
@@ -495,6 +535,11 @@ def main():
     s = sub.add_parser("list")
     s.add_argument("--dir", default="icons")
     s.set_defaults(fn=cmd_list)
+    s = sub.add_parser("prune", help="delete icons the rendered diagrams do not use")
+    s.add_argument("svgs", nargs="+", help="every rendered page .svg that uses this icons folder")
+    s.add_argument("--dir", default="icons")
+    s.add_argument("--yes", action="store_true", help="delete (default: only list)")
+    s.set_defaults(fn=cmd_prune)
     s = sub.add_parser("refresh")
     s.set_defaults(fn=cmd_refresh)
     a = ap.parse_args()

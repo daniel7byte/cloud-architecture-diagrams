@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """<System name> · cloud architecture diagram.
 
-    python3 <skill>/scripts/icons.py preset aws-groups,aws-core,devops-brands --dir docs/architecture/icons
+    python3 <skill>/scripts/icons.py add ... --dir docs/architecture/icons     # only the icons you draw
     python3 docs/architecture/diagram.py
 
 Writes docs/architecture/architecture.{svg,html,png,drawio}. Never edit those files: change this script and rerun.
@@ -13,11 +13,22 @@ import pathlib
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-# Path to the skill's scripts folder (or set ARCHDIAGRAM_SCRIPTS). Adjust if the skill lives elsewhere
-# (~/.claude/skills/cloud-architecture-diagrams, .agents/skills/..., or a copy of scripts/ in the repo).
-SKILL = pathlib.Path(os.environ.get("ARCHDIAGRAM_SCRIPTS",
-                                   pathlib.Path.home() / ".claude/skills/cloud-architecture-diagrams/scripts"))
-sys.path.insert(0, str(SKILL))
+
+
+def skill_scripts():
+    """The skill's scripts/ folder: $ARCHDIAGRAM_SCRIPTS, else the nearest project install
+    (.claude/skills or .agents/skills in this folder or a parent), else the user-level install."""
+    if os.environ.get("ARCHDIAGRAM_SCRIPTS"):
+        return pathlib.Path(os.environ["ARCHDIAGRAM_SCRIPTS"])
+    rel = "cloud-architecture-diagrams/scripts/archdiagram.py"
+    for base in [HERE, *HERE.parents, pathlib.Path.home()]:
+        for sub in (".claude/skills", ".agents/skills", "skills"):
+            if (base / sub / rel).is_file():
+                return base / sub / rel.rsplit("/", 1)[0]
+    sys.exit("archdiagram.py not found: set ARCHDIAGRAM_SCRIPTS to the skill's scripts/ folder")
+
+
+sys.path.insert(0, str(skill_scripts()))
 from archdiagram import ARROW, BLUE, INK, MUTED, Diagram  # noqa: E402
 
 d = Diagram(

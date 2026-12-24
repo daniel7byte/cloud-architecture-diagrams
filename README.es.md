@@ -63,10 +63,13 @@ Los comandos y la API de Python están en el [README en inglés](README.md#use) 
 
 | | |
 | --- | --- |
-| [`examples/aws-web-app`](examples/aws-web-app) | CloudFront + WAF → ALB → ECS en Fargate → Aurora y ElastiCache en tres AZ, línea de tiempo de CI/CD y flujos numerados |
-| [`examples/multicloud`](examples/multicloud) | la misma aplicación en AWS (activa), Google Cloud (warm standby) y Azure (cold standby) detrás de Cloudflare, con banda de GitOps |
+| [`aws-web-app`](skills/cloud-architecture-diagrams/assets/examples/aws-web-app.py) | CloudFront + WAF → ALB → ECS en Fargate → Aurora y ElastiCache en tres AZ, línea de tiempo de CI/CD y flujos numerados |
+| [`multicloud`](skills/cloud-architecture-diagrams/assets/examples/multicloud.py) | la misma aplicación en AWS (activa), Google Cloud (warm standby) y Azure (cold standby) detrás de Cloudflare, con banda de GitOps |
 
 ![Una aplicación en tres nubes](examples/multicloud/output/multicloud.png)
+
+Los scripts de los ejemplos están dentro de la skill (`assets/examples/`), así que cada instalación los trae como
+modelo. Sus salidas están en `examples/<nombre>/output/`.
 
 ## Marcas
 

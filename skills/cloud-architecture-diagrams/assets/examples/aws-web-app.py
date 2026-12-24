@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
 """Example: containerized web application on AWS across three Availability Zones.
 
-    python3 skills/cloud-architecture-diagrams/scripts/icons.py preset aws-groups,aws-core,devops-brands --dir examples/icons
-    python3 examples/aws-web-app/diagram.py
+    python3 scripts/icons.py preset aws-groups,aws-core,devops-brands --dir <icons dir>
+    ICONS=<icons dir> python3 assets/examples/aws-web-app.py [output base]
 
-Writes examples/aws-web-app/output/aws-web-app.{svg,html,png,drawio}. Names and CIDRs are illustrative.
+Inside the published repository it needs no arguments: it uses examples/icons and writes
+examples/aws-web-app/output/aws-web-app.{svg,html,png,drawio}. Names and CIDRs are illustrative.
 """
+import os
 import pathlib
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "skills/cloud-architecture-diagrams/scripts"))
+NAME = "aws-web-app"
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "scripts"))           # <skill>/assets/examples -> <skill>/scripts
+REPO = next((p for p in HERE.parents if (p / "examples/icons").is_dir()), None)
+ICONS = os.environ.get("ICONS") or (REPO / "examples/icons" if REPO else HERE / "icons")
+OUT = sys.argv[1] if len(sys.argv) > 1 else (REPO / f"examples/{NAME}/output/{NAME}" if REPO else NAME)
 from archdiagram import ARROW, BLUE, GREEN, INK, MUTED, Diagram, tw  # noqa: E402
 
 d = Diagram(
@@ -18,7 +24,7 @@ d = Diagram(
     title="Web application on AWS · three Availability Zones",
     subtitle="Route 53 → CloudFront + WAF → ALB → ECS on Fargate → Aurora PostgreSQL + ElastiCache · us-east-1",
     tag="Reference architecture",
-    icons=ROOT / "examples/icons",
+    icons=ICONS,
     notes=[("Request path", "DNS in Route 53, TLS and caching in CloudFront with a WAF web ACL, then the ALB spreads "
                             "requests over ECS tasks running in the three AZs."),
            ("Resilience", "Every tier runs in three AZs: ALB nodes, Fargate tasks, an Aurora writer with two readers "
@@ -125,8 +131,8 @@ for lane in lanes:
     d.arrow([(lane, BUS), (lane, PUB + 37)])
 d.num(840, 158, 3)
 d.text(856, 162, "origin requests", color=INK, weight=600, halo=True)
-d.num(lanes[0], (PUB + 92 + APP) / 2, 4)
-d.num(ZX[0] + 7 + 106, DATA - 5, 5)
+d.num(lanes[0] + 17, APP + 22, 4)                 # inside the subnet, beside the lane
+d.num(ZX[0] + 7 + 106, APP + 180, 5)
 
 # Internet gateway attached to the VPC; egress to external services
 d.line(VX + VW, PUB + 58, 1352, PUB + 58, color=ARROW, sw=1.4)
@@ -204,4 +210,4 @@ d.lines(EX + 14, LY + 572, ["Global services (Route 53, CloudFront, WAF,", "Shie
                             "One worker runs in AZ a; others scale to zero."], dy=15, size=11.5, color=INK)
 
 if __name__ == "__main__":
-    d.save(pathlib.Path(__file__).parent / "output" / "aws-web-app")
+    d.save(OUT)

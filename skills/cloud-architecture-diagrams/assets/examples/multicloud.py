@@ -1,17 +1,25 @@
 #!/usr/bin/env python3
 """Example: one Kubernetes application on AWS (active), Google Cloud (warm standby) and Azure (cold standby).
 
-    python3 skills/cloud-architecture-diagrams/scripts/icons.py preset aws-groups,aws-core,gcp-core,azure-core,cloud-logos,devops-brands --dir examples/icons
-    python3 examples/multicloud/diagram.py
+    python3 scripts/icons.py preset aws-groups,aws-core,gcp-core,azure-core,cloud-logos,devops-brands --dir <icons dir>
+    ICONS=<icons dir> python3 assets/examples/multicloud.py [output base]
+
+In the published repository it needs no arguments: it reads examples/icons and writes
+examples/multicloud/output/multicloud.{svg,html,png,drawio}.
 
 Shows the same visual language across providers: each cloud uses its own container presets and official
 icons, and every cloud is laid out on the same grid so the three columns read side by side.
 """
+import os
 import pathlib
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "skills/cloud-architecture-diagrams/scripts"))
+NAME = "multicloud"
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "scripts"))           # <skill>/assets/examples -> <skill>/scripts
+REPO = next((p for p in HERE.parents if (p / "examples/icons").is_dir()), None)
+ICONS = os.environ.get("ICONS") or (REPO / "examples/icons" if REPO else HERE / "icons")
+OUT = sys.argv[1] if len(sys.argv) > 1 else (REPO / f"examples/{NAME}/output/{NAME}" if REPO else NAME)
 from archdiagram import AMBER, ARROW, BLUE, GREEN, INK, MUTED, Diagram, tw  # noqa: E402
 
 d = Diagram(
@@ -19,7 +27,7 @@ d = Diagram(
     title="One application, three clouds",
     subtitle="Cloudflare in front · AWS active · Google Cloud warm standby · Azure cold standby · same Helm chart everywhere",
     tag="Multicloud example",
-    icons=ROOT / "examples/icons",
+    icons=ICONS,
     footer="Example generated with the cloud-architecture-diagrams skill · names and CIDR blocks are illustrative",
 )
 
@@ -133,4 +141,4 @@ d.lines(12, 752, ["Every cloud uses the", "same grid: entry, cluster", "and data
         dy=15, size=11, color=MUTED)
 
 if __name__ == "__main__":
-    d.save(pathlib.Path(__file__).parent / "output" / "multicloud")
+    d.save(OUT)

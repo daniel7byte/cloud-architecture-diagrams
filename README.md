@@ -58,11 +58,13 @@ The agent writes a script such as `docs/architecture/diagram.py`, downloads the 
 You can also use the scripts directly:
 
 ```bash
-S=~/.claude/skills/cloud-architecture-diagrams/scripts
+S=.claude/skills/cloud-architecture-diagrams/scripts     # or ~/.claude/skills/... for a user install
 python3 $S/icons.py preset aws-groups,aws-core --dir docs/architecture/icons
 python3 $S/icons.py search "api gateway"
 python3 $S/icons.py add gcp cloud_run --dir docs/architecture/icons
 python3 $S/icons.py add brand stripe --dir docs/architecture/icons
+python3 $S/icons.py prune docs/architecture/orders.svg --dir docs/architecture/icons --yes   # drop unused icons
+python3 $S/drawio_preview.py docs/architecture/orders.drawio                                # check the draw.io
 ```
 
 ```python
@@ -84,13 +86,14 @@ d.save("docs/architecture/orders")   # orders.svg / .html / .png / .drawio
 
 | | |
 | --- | --- |
-| [`examples/aws-web-app`](examples/aws-web-app) | CloudFront + WAF → ALB → ECS on Fargate → Aurora and ElastiCache across three AZs, CI/CD timeline, numbered flows |
-| [`examples/multicloud`](examples/multicloud) | the same app on AWS (active), Google Cloud (warm standby) and Azure (cold standby) behind Cloudflare, GitOps band |
+| [`aws-web-app`](skills/cloud-architecture-diagrams/assets/examples/aws-web-app.py) | CloudFront + WAF → ALB → ECS on Fargate → Aurora and ElastiCache across three AZs, CI/CD timeline, numbered flows |
+| [`multicloud`](skills/cloud-architecture-diagrams/assets/examples/multicloud.py) | the same app on AWS (active), Google Cloud (warm standby) and Azure (cold standby) behind Cloudflare, GitOps band |
 
 ![One application on three clouds](examples/multicloud/output/multicloud.png)
 
-Each example folder has the script and its four outputs. Regenerate with `python3 examples/<name>/diagram.py`
-(icons are in `examples/icons/`, fetched with `icons.py`).
+The scripts live inside the skill (`assets/examples/`), so every install has them as models. Their four outputs
+are in `examples/<name>/output/`. Regenerate from a clone with
+`python3 skills/cloud-architecture-diagrams/assets/examples/<name>.py` (icons in `examples/icons/`).
 
 ## Repository layout
 
@@ -99,11 +102,13 @@ skills/cloud-architecture-diagrams/
   SKILL.md                 instructions the agent follows
   scripts/archdiagram.py   drawing engine, container presets, linter, SVG / HTML / PNG
   scripts/drawio_export.py SVG → draw.io (also merges several diagrams into one multi-page file)
-  scripts/icons.py         icon search, download, presets, SOURCES.md
-  assets/template.py       starting script
+  scripts/drawio_preview.py renders a .drawio with the official diagrams.net viewer
+  scripts/icons.py         icon search, download, presets, prune, SOURCES.md
+  assets/template.py       starting script (finds the installed skill on its own)
+  assets/examples/         two complete diagram scripts
   assets/icons/            generic pictograms (gen-*), MIT
-  references/              design system, layout patterns, icons, draw.io, survey commands
-examples/                  two complete diagrams with outputs
+  references/              API, design system, layout patterns, icons, draw.io, survey commands
+examples/                  outputs of the two examples and the icons they use
 ```
 
 ## Trademarks

@@ -24,10 +24,16 @@ icons.py search "<words or abbreviation>" [--provider aws|gcp|azure|brand|iconif
 icons.py add <provider> <id> [--as <name>] [--dir <icons dir>] [--color "#hex"]
 icons.py preset <names, comma separated> [--dir <icons dir>] [--force]
 icons.py list [--dir <icons dir>]
+icons.py prune <page.svg> [<more.svg> ...] [--dir <icons dir>] [--yes]
 ```
 
-Search understands common abbreviations (eks, ecs, ecr, s3, sqs, sns, alb, nlb, iam, kms, acm, nat, igw, msk,
-gke, gcs, aks...). `add` with a query instead of an exact id picks the best match when it is clearly ahead, and
+`prune` compares each icon file with what the rendered pages embed and deletes the ones no page uses, along with
+their `SOURCES.md` rows. Pass every page that shares the folder. Without `--yes` it only lists.
+
+Search understands common abbreviations word by word (eks, ecs, ecr, s3, sqs, sns, alb, nlb, iam, kms, acm,
+nat, igw, msk, oidc, gke, gcs, aks...), so `"sqs queue"`, `"s3 bucket"`, `"iam role"` or `"cloudwatch alarm"` find
+the resource icons. When no id has every word, ids with at least half of them are listed further down. Search
+with the service name plus the resource (`"dynamodb table"`), not with a sentence. `add` with a query instead of an exact id picks the best match when it is clearly ahead, and
 lists the candidates otherwise.
 
 ## Presets

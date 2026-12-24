@@ -163,6 +163,7 @@ class Diagram:
         self.o = []
         self.items = []     # (kind, x, y, w, h, text) for lint()
         self.segs = []      # polylines (arrows and lines) for lint()
+        self.borders = []   # group rectangles for lint()
         self._uri = {}
         self.halo_width = 4
 
@@ -180,15 +181,7 @@ class Diagram:
 
     def uri(self, name):
         if name not in self._uri:
-            p = self.find_icon(name)
-            if p.suffix == ".png":
-                self._uri[name] = "data:image/png;base64," + base64.b64encode(p.read_bytes()).decode()
-            else:
-                svg = p.read_text(encoding="utf-8")
-                svg = re.sub(r"<\?xml[^>]*\?>\s*", "", svg)
-                svg = re.sub(r"<!--.*?-->\s*", "", svg, flags=re.S)
-                svg = re.sub(r"<title>.*?</title>\s*", "", svg, flags=re.S)
-                self._uri[name] = "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+            self._uri[name] = icon_data_uri(self.find_icon(name))
         return self._uri[name]
 
     def add(self, s):
@@ -306,6 +299,7 @@ class Diagram:
                 else:
                     raise
         b = self.rect(x, y, w, h, fill=fill, stroke=color, sw=1.5, dash="6 4" if dashed else None, rx=2)
+        self.borders.append((x, y, w, h, title))
         tx = x + 9
         if icon:
             self.icon(icon, x + 1 + isize / 2, y + 1 + isize / 2, isize)
@@ -330,17 +324,21 @@ class Diagram:
             self.text(cx, y + 16 + i * 15, s, color=scolor, anchor="middle")
         return b
 
-    def row(self, name, cx, cy, label, sub=None, size=32, lcolor=INK, scolor=MUTED, badge=None, bx=None):
-        """Icon on the left, label (+ one sublabel) on the right. The workhorse for service lists and
-        vertical pipelines."""
+    def row(self, name, cx, cy, label, sub=None, size=32, lcolor=INK, scolor=MUTED, badge=None, bx=None,
+            side="right"):
+        """Icon with the label (+ sublabel lines, a str or a list) beside it. The workhorse for service lists
+        and vertical pipelines. side="left" puts the text left of the icon (anchored at its end), which
+        frees the right side for connectors: use it for hubs reached from several directions."""
         b = self.icon(name, cx, cy, size) if name else Box(cx - size / 2, cy - size / 2, size, size)
-        x = cx + size / 2 + 10
+        left = side == "left"
+        x = cx - size / 2 - 10 if left else cx + size / 2 + 10
+        anchor = "end" if left else "start"
         if sub:
-            self.text(x, cy - 2, label, size=13, weight=600, color=lcolor)
+            self.text(x, cy - 2, label, size=13, weight=600, color=lcolor, anchor=anchor)
             subs = [sub] if isinstance(sub, str) else list(sub)
-            self.lines(x, cy + 14, subs, dy=14.5, color=scolor)
+            self.lines(x, cy + 14, subs, dy=14.5, color=scolor, anchor=anchor)
         else:
-            self.text(x, cy + 4.5, label, size=13, weight=600, color=lcolor)
+            self.text(x, cy + 4.5, label, size=13, weight=600, color=lcolor, anchor=anchor)
         if badge:
             self.badge(bx, cy - 8.5, badge)
         return b
@@ -567,10 +565,11 @@ class Diagram:
         return out
 
     # ── quality checks
-    def lint(self, tol=1.0):
-        """Approximate collision check: text vs text, text vs icon, icon vs icon, connectors crossing
-        text or icons (halo labels are allowed on lines), and anything outside the canvas. Widths are
-        estimated, so treat findings as places to look at in the PNG."""
+    def lint(self, tol=1.0, gap=4.0):
+        """Approximate collision check: text vs text, text closer than `gap` px to an icon, icon vs icon,
+        connectors crossing text or icons (halo labels are allowed on lines), text touching a group border,
+        and anything outside the canvas. Widths are estimated, so treat findings as places to look at
+        in the PNG."""
         issues = []
         items = self.items
         for kind, x, y, w, h, t in items:
@@ -582,10 +581,12 @@ class Diagram:
                 k2, x2, y2, w2, h2, t2 = items[j]
                 ox = min(x1 + w1, x2 + w2) - max(x1, x2)
                 oy = min(y1 + h1, y2 + h2) - max(y1, y2)
-                if ox > tol and oy > tol:
+                g = gap if {k1, k2} in ({"icon", "text"}, {"icon", "label"}) else 0
+                if ox > tol - g and oy > tol - g:
                     if k1 == k2 == "icon" and (w1 <= 16 or w2 <= 16):
                         continue
-                    issues.append(f"{k1} '{t1}' overlaps {k2} '{t2}' near ({max(x1, x2):.0f},{max(y1, y2):.0f})")
+                    how = "overlaps" if ox > tol and oy > tol else f"is closer than {gap:g} px to"
+                    issues.append(f"{k1} '{t1}' {how} {k2} '{t2}' near ({max(x1, x2):.0f},{max(y1, y2):.0f})")
         seen = set()
         for pts in self.segs:
             for a, b in zip(pts, pts[1:]):
@@ -596,7 +597,28 @@ class Diagram:
                     if _seg_hits(a, b, x + m, y + m, x + w - m, y + h - m) and (kind, t, a, b) not in seen:
                         seen.add((kind, t, a, b))
                         issues.append(f"line ({a[0]:g},{a[1]:g})->({b[0]:g},{b[1]:g}) crosses {kind} '{t}'")
+        for bx, by, bw, bh, bt in self.borders:
+            edges = (((bx, by), (bx + bw, by)), ((bx, by + bh), (bx + bw, by + bh)),
+                     ((bx, by), (bx, by + bh)), ((bx + bw, by), (bx + bw, by + bh)))
+            for kind, x, y, w, h, t in items:
+                if kind not in ("text", "label"):
+                    continue
+                m = 2      # a text closer than 2 px to the border also counts
+                if any(_seg_hits(a, b, x - m, y - m, x + w + m, y + h + m) for a, b in edges):
+                    issues.append(f"{kind} '{t}' touches the border of group '{bt}' near ({x:.0f},{y:.0f})")
         return issues
+
+
+def icon_data_uri(path):
+    """Data URI of an icon file as embedded in the diagrams (SVG cleaned of prolog, comments and title)."""
+    p = pathlib.Path(path)
+    if p.suffix.lower() == ".png":
+        return "data:image/png;base64," + base64.b64encode(p.read_bytes()).decode()
+    svg = p.read_text(encoding="utf-8")
+    svg = re.sub(r"<\?xml[^>]*\?>\s*", "", svg)
+    svg = re.sub(r"<!--.*?-->\s*", "", svg, flags=re.S)
+    svg = re.sub(r"<title>.*?</title>\s*", "", svg, flags=re.S)
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
 
 
 def _seg_hits(a, b, x0, y0, x1, y1):

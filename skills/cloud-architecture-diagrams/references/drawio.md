@@ -36,6 +36,10 @@ Each SVG becomes a page named after the file. Use the standalone `.svg` written 
 
 ## Checking the result without draw.io installed
 
-Render it with the official viewer in a headless browser: an HTML page with
-`<div class="mxgraph" data-mxgraph='{"xml": "<escaped file content>"}'>` and
-`<script src="https://viewer.diagrams.net/js/viewer-static.min.js">`, then a Chrome `--screenshot`.
+```bash
+python3 $SKILL/scripts/drawio_preview.py docs/architecture/architecture.drawio      # writes architecture.drawio.png
+python3 $SKILL/scripts/drawio_preview.py all.drawio all-p2.png --page 1               # second page
+```
+
+It loads the file in the official diagrams.net viewer (`viewer-static.min.js`, needs network) inside headless
+Chrome and takes a screenshot. Compare it with the PNG from `save()`: same containers, labels and arrows.

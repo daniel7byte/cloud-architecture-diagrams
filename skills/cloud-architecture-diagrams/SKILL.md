@@ -23,7 +23,10 @@ The look follows the AWS Architecture Icons guidelines: light mode, thin colored
 AZ › subnet), official 32–48 px icons, orthogonal arrows, IBM Plex type. Google Cloud and Azure get their own
 container presets and official icons in the same visual language, so one diagram can mix providers.
 
-Paths below are relative to this skill's folder. Scripts need only the Python standard library.
+Scripts need only the Python standard library. Run every command from the root of the user's project.
+`$SKILL` below stands for this skill's folder as installed: usually `.claude/skills/cloud-architecture-diagrams`
+(project install), `~/.claude/skills/cloud-architecture-diagrams` (user install) or `.agents/skills/...`.
+Diagram files go in `docs/architecture/` unless the project already keeps its docs elsewhere.
 
 ## Workflow
 
@@ -46,16 +49,20 @@ Before touching coordinates, write a plain list of nodes, groups and edges (with
 
 ### 2. Get the icons
 
-Use `scripts/icons.py` (official sources only, cached, every file logged in `SOURCES.md`):
+Use `$SKILL/scripts/icons.py` (official sources only, cached, every file logged in `SOURCES.md`):
 
 ```bash
-python3 scripts/icons.py preset aws-groups,aws-core --dir docs/architecture/icons    # ~75 common AWS icons
-python3 scripts/icons.py preset gcp-core,azure-core,cloud-logos,devops-brands --dir docs/architecture/icons
-python3 scripts/icons.py search "rds proxy"                       # all providers; prints ids for `add`
-python3 scripts/icons.py add aws res:Amazon-RDS-Proxy-Instance --as aws-rds-proxy --dir docs/architecture/icons
-python3 scripts/icons.py add brand pusher --dir docs/architecture/icons          # Simple Icons, official color
-python3 scripts/icons.py add iconify logos:google-gmail --as brand-gmail --dir docs/architecture/icons
+I=docs/architecture/icons
+python3 $SKILL/scripts/icons.py preset aws-groups,aws-core --dir $I     # ~75 common AWS icons with short names
+python3 $SKILL/scripts/icons.py preset gcp-core,azure-core,cloud-logos,devops-brands --dir $I
+python3 $SKILL/scripts/icons.py search "rds proxy"                       # all providers; prints ids for `add`
+python3 $SKILL/scripts/icons.py add aws res:Amazon-RDS-Proxy-Instance --as aws-rds-proxy --dir $I
+python3 $SKILL/scripts/icons.py add brand pusher --dir $I                # Simple Icons, official color
+python3 $SKILL/scripts/icons.py add iconify logos:google-gmail --as brand-gmail --dir $I
+python3 $SKILL/scripts/icons.py list --dir $I                            # the names you can draw with
 ```
+
+Presets are the quick start; step 5 deletes whatever the diagram ended up not using.
 
 Never draw a vendor's logo by hand. If no official icon exists, use a bundled generic pictogram (`gen-api`,
 `gen-worker`, `gen-bank`... in `assets/icons/`) with the product name as the label. Details:
@@ -63,8 +70,11 @@ Never draw a vendor's logo by hand. If no official icon exists, use a bundled ge
 
 ### 3. Write the generator
 
-Copy `assets/template.py` next to the docs (for example `docs/architecture/diagram.py`) and edit it. Generated
-files are never edited by hand: change the script and run it again.
+Copy `$SKILL/assets/template.py` to `docs/architecture/diagram.py` and edit it. It finds the skill's scripts on
+its own (project or user install, or `$ARCHDIAGRAM_SCRIPTS`). Generated files are never edited by hand: change
+the script and run it again. Two complete scripts to learn from: `assets/examples/aws-web-app.py` (VPC with three
+AZs, CI/CD timeline, numbered flows) and `assets/examples/multicloud.py` (AWS, Google Cloud and Azure side by
+side). Read them before composing anything bigger than the template.
 
 ```python
 from archdiagram import Diagram, hv, vh
@@ -78,17 +88,18 @@ d.save("docs/architecture/payments")          # .svg .html .png .drawio
 ```
 
 API summary (all coordinates are absolute; every drawing call returns a `Box` with `left/right/top/bottom` anchor
-points 5 px outside the shape, ready for arrows):
+points 5 px outside the shape, ready for arrows, plus `cx/cy/x2/y2`). Every parameter:
+[references/api.md](references/api.md).
 
 | Call | Draws |
 | --- | --- |
 | `group(x, y, w, h, kind, title, sub=, icon=, fill=, dashed=)` | container; `kind` picks official colors and icon (`aws-cloud`, `region`, `az`, `vpc`, `public-subnet`, `private-subnet`, `gcp`, `gcp-vpc`, `azure`, `azure-vnet`, `services`, `security`, `external`, `edge`, `cicd`, ...) |
-| `node(icon, cx, cy, label, subs, size)` | icon with label centered below; for rows of services |
-| `row(icon, cx, cy, label, subs, size)` | icon with text on its right; for columns, lists and pipelines |
+| `node(icon, cx, cy, label, sub, size)` | icon with label centered below; for rows of services; `label` and `sub` take lists |
+| `row(icon, cx, cy, label, sub, size, side=)` | icon with text on its right (`side="left"`: on its left); for columns, lists, pipelines and hubs |
 | `card(x, y, w, h, icons, label, subs, badges)` | white card with icons on the left |
 | `instance(x, y, icon, name, role, subs, state)` | stateful node with role pill: `primary` / `replica` / `standby` |
 | `chip(x, y, label, icon, on)` | workload chip (pods, tasks); `on=False` = scaled to zero |
-| `arrow(points, label=, lx=, ly=, anchor=, color=, dashed=)` | orthogonal connector; label gets a white halo |
+| `arrow(points, label=, lx=, ly=, anchor=, color=, dashed=, start=, end=)` | orthogonal connector; label gets a white halo; `start=True` = two-way |
 | `num(cx, cy, n)` · `status(x, y, text, color)` · `pill(...)` · `badge(...)` | flow markers and tags |
 | `text` · `lines` · `rect` · `line` · `icon` · `table` · `section` | primitives |
 | `legend_box` · `legend_line` · `legend_num` | legend entries (return the next x) |
@@ -100,15 +111,23 @@ points 5 px outside the shape, ready for arrows):
 python3 docs/architecture/diagram.py
 ```
 
-`save()` runs `lint()` first and prints every collision it estimates: text over text, text over an icon,
-a connector crossing a label or an icon, anything outside the canvas. Fix all of them; labels that belong on a
-line use `halo=True` (arrow labels do this already). Then open the PNG once and go through the checklist below.
-Iterate until lint is clean and the checklist passes.
+`save()` runs `lint()` first and prints every collision it estimates: text over text, text within 4 px of an icon,
+a connector crossing a label or an icon, text touching a container border, anything outside the canvas. Fix all
+of them; labels that belong on a line use `halo=True` (arrow labels do this already). Widths are estimates, so
+then open the PNG once and go through the checklist below. Iterate until lint is clean and the checklist passes.
 
 ### 5. Deliver
 
+Drop the icons no diagram uses (list every page SVG that shares the folder; without `--yes` it only lists):
+
+```bash
+python3 $SKILL/scripts/icons.py prune docs/architecture/architecture.svg --dir docs/architecture/icons --yes
+python3 $SKILL/scripts/drawio_preview.py docs/architecture/architecture.drawio   # what diagrams.net will show
+```
+
 Report the four paths. Keep the script, the `icons/` folder and its `SOURCES.md` in the repository so the
-diagram can be regenerated when the infrastructure changes.
+diagram can be regenerated when the infrastructure changes. Put what the evidence could not settle (a missing
+integration, a resource with no visible consumer) in the `notes` as open questions instead of guessing an edge.
 
 ## Visual system
 
@@ -123,7 +142,7 @@ Full specification: [references/design-system.md](references/design-system.md). 
 - Labels 13 px semibold, sublabels 11.5 px gray, at most 2–3 short lines. Long names go on two label lines.
 - Connectors `#545B64` 1.6 px. Color a connector only when the color means something and the legend says what.
 - Every diagram carries a legend for the containers, line styles and states it uses, plus numbered flows when
-  more than three paths matter.
+  four or more paths matter.
 
 ## Layout rules that prevent collisions
 
@@ -131,6 +150,7 @@ Full patterns with coordinates: [references/layout.md](references/layout.md).
 
 1. Three columns: actors and CI/CD on the left (vertical timeline), the cloud in the middle, external services
    and the legend on the right. Inside the region, put regional services left of the VPC so egress flows right.
+   Serverless without a VPC: one horizontal lane per flow inside the region (pattern E in layout.md).
 2. Lanes: inside repeated columns (AZs, clouds), stack entry → compute → data on one vertical lane and put labels
    on the side away from the lane. The lane never crosses a title.
 3. Keep group titles short (`AZ us-east-1a`, `App subnet`) and keep every vertical connector to the right of the
@@ -139,8 +159,11 @@ Full patterns with coordinates: [references/layout.md](references/layout.md).
 5. Fan-out through one bus: one line to a vertical or horizontal bus, then short arrows to each target. Same for
    workers: one group, one arrow in, one arrow out.
 6. `node()` labels sit under the icon, so never connect `node()`s vertically. Use `row()` in vertical columns.
+   A hub reached from several sides (a table, a bus) uses `row(side="left")` or `row()` and takes its connectors
+   on the free sides; plan them before placing it.
 7. Arrow labels: horizontal runs above the line (default); vertical runs to the right with `anchor="start"`.
 8. Put a label crossing a border in the free corner of the receiving container instead.
+9. An edge to a whole container (deploys to a region, VPN to a VPC) ends 5 px outside its border.
 
 ## Review checklist
 
@@ -150,7 +173,7 @@ Full patterns with coordinates: [references/layout.md](references/layout.md).
 - [ ] Every icon loads (an empty square means a wrong name; `IconNotFound` lists where it looked).
 - [ ] Each container color and line style used appears in the legend.
 - [ ] The page reads at 100% zoom on a laptop screen; nothing important hides at the edges.
-- [ ] The `.drawio` opens in diagrams.net with movable containers (see [references/drawio.md](references/drawio.md)).
+- [ ] `drawio_preview.py` shows the same diagram, with movable containers (see [references/drawio.md](references/drawio.md)).
 - [ ] Footer says where the data came from and the generation date.
 
 ## Files
@@ -159,7 +182,9 @@ Full patterns with coordinates: [references/layout.md](references/layout.md).
 | --- | --- |
 | `scripts/archdiagram.py` | drawing engine, presets, lint, SVG/HTML/PNG output |
 | `scripts/drawio_export.py` | SVG → draw.io converter (also a CLI that merges several SVGs into one multi-page file) |
-| `scripts/icons.py` | icon search, download, presets and `SOURCES.md` |
+| `scripts/drawio_preview.py` | renders a `.drawio` with the official diagrams.net viewer to PNG |
+| `scripts/icons.py` | icon search, download, presets, prune and `SOURCES.md` |
 | `assets/template.py` | starting script with the three-column skeleton |
+| `assets/examples/` | two complete diagrams to read and copy from |
 | `assets/icons/` | generic pictograms (`gen-*`), MIT |
-| `references/` | design system, layout patterns, icons, draw.io, survey commands |
+| `references/` | API, design system, layout patterns, icons, draw.io, survey commands |
